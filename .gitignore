@@ -363,4 +363,5 @@ MigrationBackup/
 FodyWeavers.xsd
 /Idemia/AcfBendingMachineMockDllv1.0.0.0.7z
 
+#VS Code
 .vscode/

@@ -6,6 +6,8 @@
 const bool DEBUG = false;
 const bool DEBUG_ALL = false;
 const int DELAY = 1;
+const int BEND_DELAY_FLAT = 100;
+const int BEND_DELAY_BENT = 10;
 
 char command = COMMAND_EMPTY;
 char state = STATE_UNKNOWN;
@@ -41,7 +43,7 @@ void loop() {
   int switch_down = digitalRead(PIN_DOWN);
   int switch_closed = !digitalRead(PIN_CLOSED);
 
-  if (DEBUG){      
+  if (DEBUG_ALL){      
       Serial.println("---- LOOP ----");
       Serial.print("switch closed: ");
       Serial.println(switch_closed);
@@ -100,18 +102,18 @@ void loop() {
     state_changed = true;
   }
 
-  if (state == STATE_DOWN && !switch_down)
-  {
-    state = STATE_STOPPED;
-    state_changed = true;
-  }
+  // if (state == STATE_DOWN && !switch_down)
+  // {
+  //   state = STATE_STOPPED;
+  //   state_changed = true;
+  // }
 
-  if (state == STATE_UP && !switch_up){
-    state = STATE_STOPPED;
-    state_changed = true;
-  }
+  // if (state == STATE_UP && !switch_up){
+  //   state = STATE_STOPPED;
+  //   state_changed = true;
+  // }
   
-  if ((switch_down == HIGH) && (state == STATE_DOWN) && (command == COMMAND_FORWARD))
+  if (/*(switch_down == HIGH) &&*/ (state == STATE_DOWN) && (command == COMMAND_FORWARD))
   {
     digitalWrite(PIN_FORWARD, HIGH);
     state = STATE_MOVING_FORWARD;
@@ -120,13 +122,14 @@ void loop() {
 
   if ((switch_up == HIGH) && (state == STATE_MOVING_FORWARD))
   {
+    //delay(BEND_DELAY_BENT);
     digitalWrite(PIN_FORWARD, LOW);
     digitalWrite(PIN_BACKWARD, LOW);
     state = STATE_UP;
     state_changed = true;
   }
 
-  if ((switch_up == HIGH) && (state == STATE_UP) && (command == COMMAND_BACKWARD))
+  if (/*(switch_up == HIGH) &&*/ (state == STATE_UP) && (command == COMMAND_BACKWARD))
   {
     digitalWrite(PIN_BACKWARD, HIGH);
     state = STATE_MOVING_BACKWARD;
@@ -135,7 +138,7 @@ void loop() {
 
   if ((switch_down == HIGH) && (state == STATE_MOVING_BACKWARD))
   {
-    delay(200);
+    //delay(BEND_DELAY_FLAT);
     digitalWrite(PIN_FORWARD, LOW);
     digitalWrite(PIN_BACKWARD, LOW);
     state = STATE_DOWN;
