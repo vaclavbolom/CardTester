@@ -6,19 +6,38 @@ outputs, monitors the door interlock and end switch, and reports the machine
 state over serial.
 
 The sketch is in [`card_tester_interrupt.ino`](./card_tester_interrupt.ino).
-Its board pin assignments are in [`pins_arduino.h`](./pins_arduino.h), and
-command/state characters are in [`tester_constants.h`](./tester_constants.h).
+Its board pin assignments are in [`pins_arduino.h`](./pins_arduino.h) and
+[`pins_controllino.h`](./pins_controllino.h), and command/state characters are
+in [`tester_constants.h`](./tester_constants.h).
 
 ## Hardware and pin levels
 
-| Signal | Arduino pin | Mode | Active level | Meaning |
+### Standard Arduino pin map
+
+| Signal | Pin | Mode | Active level | Meaning |
 | --- | ---: | --- | --- | --- |
 | `PIN_FORWARD` | 5 | Output | HIGH | Energizes the forward/bending valve |
 | `PIN_BACKWARD` | 4 | Output | HIGH | Energizes the backward/releasing valve |
-| `PIN_CLOSED` | 2 | `INPUT_PULLUP` | LOW | Door is closed and operation is permitted |
-| `PIN_SWITCH` | 3 | `INPUT_PULLUP` | LOW | End switch is pressed; stop motion |
-| `PIN_UP` | 7 | Not configured by this sketch | — | Declared in the pin header but unused |
-| `PIN_DOWN` | 6 | Not configured by this sketch | — | Declared in the pin header but unused |
+| `PIN_CLOSED` | 3 | `INPUT_PULLUP` | LOW | Door is closed and operation is permitted |
+| `PIN_SWITCH` | 2 | `INPUT_PULLUP` | LOW | End switch is pressed; stop motion |
+
+### Controllino Mini pin map
+
+When compiled for the Controllino Mini, the sketch uses these Controllino
+aliases:
+
+| Signal | Controllino alias | Arduino digital pin | Controllino function |
+| --- | --- | ---: | --- |
+| `PIN_FORWARD` | `CONTROLLINO_D2` | 6 | Relay output 2 |
+| `PIN_BACKWARD` | `CONTROLLINO_D0` | 4 | Relay output 0 |
+| `PIN_CLOSED` | `CONTROLLINO_IN0` | 2 | External interrupt 0 |
+| `PIN_SWITCH` | `CONTROLLINO_IN1` | 3 | External interrupt 1 |
+
+The Controllino aliases above are defined by the
+[CONTROLLINO library](https://github.com/CONTROLLINO-PLC/CONTROLLINO_Library).
+The selected `D2` and `D0` aliases resolve to the Mini's relay output pins;
+verify the physical relay terminal labels and the board revision before
+wiring.
 
 Both inputs use the internal pull-up resistor. Wire each switch so it connects
 its input to ground when active:
@@ -30,10 +49,18 @@ The end-switch signal must be wired for **active LOW**. Do not treat it as
 active HIGH. Confirm the input levels with the machine disconnected from valve
 power before operating it.
 
-The output pins are logic-level controls. Use suitable valve-driver hardware;
-do not connect solenoids directly to Arduino pins. Confirm that the selected
-board supports external interrupts on pins 2 and 3. The included mapping is
-for an Arduino-style board with those interrupt-capable pins.
+On the standard Arduino map, the output pins are logic-level controls. Use
+suitable valve-driver hardware; do not connect solenoids directly to Arduino
+pins. On the Controllino Mini map, the outputs are assigned to the listed
+relay outputs. Confirm relay contact ratings, isolation, and valve load
+compatibility before connecting the valves.
+
+To select the board, choose **Controllino Mini** in the Arduino IDE or the
+corresponding CLI board target. The Controllino board package defines
+`CONTROLLINO_MINI`; that macro makes the sketch include
+[`pins_controllino.h`](./pins_controllino.h). Other builds include
+[`pins_arduino.h`](./pins_arduino.h). The Controllino board package and library
+must be installed for that target.
 
 ## Startup and safety behavior
 
@@ -42,10 +69,16 @@ configured, and both valve outputs are set LOW before interrupts are attached.
 There is no startup valve pulse. Initial state is `STOPPED`; the first loop
 reports it (or reports `DOOR_OPEN` if the door input is open).
 
-Both inputs use `CHANGE` interrupts, so the handler runs on either edge. The
-main loop also checks them continuously. When the door is open, both outputs
-are set LOW and the state becomes `DOOR_OPEN`. No movement command can energize
-a valve while `PIN_CLOSED` is HIGH.
+Both board maps assign the inputs to external interrupt pins. The sketch
+attaches `stop_running()` to each input using `CHANGE`, so the handler runs on
+either edge. The main loop also checks both inputs continuously as a secondary
+software check. For Controllino Mini, `CONTROLLINO_IN0`/`CONTROLLINO_IN1` map
+to Arduino digital pins 2/3, which support the standard external interrupt
+API.
+
+When the door is open, both outputs are set LOW and the state becomes
+`DOOR_OPEN`. No movement command can energize a valve while `PIN_CLOSED` is
+HIGH.
 
 When the end switch becomes pressed during forward movement, both outputs are
 set LOW and the state becomes `UP`. If it is pressed during backward movement,
@@ -127,6 +160,6 @@ position independently.
 - `loop()` processes an available serial byte, rechecks interlocks, and emits
   state changes.
 
-The pin header also declares `PIN_UP` and `PIN_DOWN`; they are not configured
-or read in this interrupt sketch. Do not assume those pins provide separate
-position feedback here.
+The sketch uses one shared end switch; it does not read separate up/down
+position switches. Its `UP` and `DOWN` states are inferred from the direction
+of movement when that shared switch is pressed.

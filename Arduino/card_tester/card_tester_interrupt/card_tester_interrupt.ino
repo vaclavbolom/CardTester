@@ -1,4 +1,8 @@
+#if defined(CONTROLLINO_MINI)
+#include "pins_controllino.h"
+#else
 #include "pins_arduino.h"
+#endif
 #include "tester_constants.h"
 
 volatile char state = STATE_UNKNOWN;
